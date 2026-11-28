@@ -15,6 +15,13 @@ function App() {
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
 
+  const [language, setLanguage] = useState("hi-IN");
+  const [transcript, setTranscript] = useState("");
+  const [listening, setListening] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState("");
+
+  const [pendingTransaction, setPendingTransaction] = useState(null);
+
   async function loadDashboard() {
     try {
       setLoading(true);
@@ -90,6 +97,193 @@ function App() {
   const purchases = report?.total_purchases || 0;
   const netAmount = report?.net_amount || 0;
 
+  const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+const voiceSupported = Boolean(SpeechRecognition);
+
+
+function parseVoiceCommand(text) {
+  const normalized = text
+    .toLowerCase()
+    .replace(/,/g, "")
+    .trim();
+
+  // Extract amount
+  const amountMatch = normalized.match(/\d[\d,]*/);
+
+  if (!amountMatch) {
+    return {
+      error: "Amount not detected. Please say an amount like 2000 rupees.",
+    };
+  }
+
+  const amount = Number(amountMatch[0]);
+
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    return { error: "Please provide a valid amount." };
+  }
+
+  // Sale keywords, including common speech recognition mistakes
+  const saleKeywords = [
+    "sale",
+    "sales",
+    "bikri",
+    "बिक्री",
+    "बेचा",
+    "बेची",
+    "कमाई",
+    "सील",
+    "सेल",
+  ];
+
+  // Purchase keywords
+  const purchaseKeywords = [
+    "purchase",
+    "purchases",
+    "kharida",
+    "खरीदा",
+    "खरीद",
+    "खरीदी",
+    "maal",
+    "माल",
+  ];
+
+  const isSale = saleKeywords.some((word) =>
+    normalized.includes(word)
+  );
+
+  const isPurchase = purchaseKeywords.some((word) =>
+    normalized.includes(word)
+  );
+
+  if (isSale === isPurchase) {
+    return {
+      error:
+        "Sale or purchase not identified. Please try again.",
+    };
+  }
+
+  return {
+    type: isSale ? "sale" : "purchase",
+    amount,
+    description: text,
+  };
+}
+
+
+function startListening() {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    setVoiceMessage("Speech recognition is not supported.");
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+
+  recognition.lang = language;
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    setListening(true);
+    setTranscript("");
+    setVoiceMessage(
+      language === "hi-IN"
+        ? "सुन रहा हूँ... अब बोलिए।"
+        : "Listening... Speak now."
+    );
+  };
+
+  recognition.onresult = (event) => {
+  const spokenText = event.results[0][0].transcript;
+
+  setTranscript(spokenText);
+
+  const parsed = parseVoiceCommand(spokenText);
+
+  if (parsed.error) {
+    setPendingTransaction(null);
+    setVoiceMessage(parsed.error);
+    return;
+  }
+
+  setPendingTransaction(parsed);
+
+  setVoiceMessage(
+    language === "hi-IN"
+      ? "कृपया अपनी जानकारी की पुष्टि करें।"
+      : "Please confirm your transaction."
+  );
+};
+
+  recognition.onerror = (event) => {
+    setVoiceMessage(`Voice error: ${event.error}`);
+  };
+
+  recognition.onend = () => {
+    setListening(false);
+  };
+
+  recognition.start();
+}
+
+async function confirmVoiceTransaction() {
+  if (!pendingTransaction) return;
+
+  try {
+    setSaving(true);
+    setError("");
+
+    const response = await fetch(`${API_URL}/transactions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(pendingTransaction),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || "Unable to save transaction.");
+    }
+
+    const savedTransaction = pendingTransaction;
+
+    setPendingTransaction(null);
+    setTranscript("");
+
+    await loadDashboard();
+
+    const message =
+      language === "hi-IN"
+        ? `आपकी ${savedTransaction.amount} रुपये की ${
+            savedTransaction.type === "sale" ? "बिक्री" : "खरीद"
+          } दर्ज हो गई है।`
+        : `Your ${savedTransaction.amount} rupee ${
+            savedTransaction.type
+          } has been recorded successfully.`;
+
+    setVoiceMessage(message);
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+
+      const speech = new SpeechSynthesisUtterance(message);
+      speech.lang = language;
+      window.speechSynthesis.speak(speech);
+    }
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setSaving(false);
+  }
+}
+
   return (
     <div className="app">
       <header className="topbar">
@@ -145,28 +339,91 @@ function App() {
           </div>
         </section>
 
-        <section className="voice-section">
-          <div className="voice-content">
-            <div>
-              <p className="eyebrow">VOICE-POWERED BUSINESS ASSISTANT</p>
-              <h2>Just speak. We'll take care of the records.</h2>
-              <p>
-                Record sales and purchases using your voice in your
-                preferred language.
-              </p>
-            </div>
+        
+<section className="voice-section">
+  <div className="voice-content">
+    <div>
+      <p className="eyebrow">VOICE-POWERED BUSINESS ASSISTANT</p>
+      <h2>Just speak. We'll take care of the records.</h2>
+      <p>
+        अपनी भाषा में बोलिए और अपना हिसाब रखिए।
+      </p>
 
-            <button
-              className="mic-button"
-              type="button"
-              title="Voice recording will be enabled in the next step"
-              disabled
-            >
-              🎙️
-            </button>
-          </div>
-          <span className="coming-soon">VOICE ASSISTANT — COMING NEXT</span>
-        </section>
+      <select
+        className="language-select"
+        value={language}
+        onChange={(e) => setLanguage(e.target.value)}
+      >
+        <option value="hi-IN">हिंदी (Hindi)</option>
+        <option value="en-IN">English</option>
+      </select>
+    </div>
+
+    <button
+      className={`mic-button ${listening ? "listening" : ""}`}
+      type="button"
+      onClick={startListening}
+      disabled={listening}
+    >
+      {listening ? "🔴" : "🎙️"}
+    </button>
+  </div>
+
+  
+<div className="voice-result">
+  <p>{voiceMessage || "Tap the microphone and start speaking."}</p>
+
+  {transcript && (
+    <div className="transcript">
+      <strong>You said:</strong>
+      <p>{transcript}</p>
+    </div>
+  )}
+
+  {/* Step 5: Transaction confirmation */}
+  {pendingTransaction && (
+    <div className="confirmation-card">
+      <h3>Confirm Transaction</h3>
+
+      <p>
+        Type: <strong>
+          {pendingTransaction.type === "sale" ? "Sale" : "Purchase"}
+        </strong>
+      </p>
+
+      <p>
+        Amount: <strong>
+          ₹{pendingTransaction.amount.toLocaleString("en-IN")}
+        </strong>
+      </p>
+
+      <p>Description: {pendingTransaction.description}</p>
+
+      <div className="confirmation-actions">
+        <button
+          className="confirm-button"
+          onClick={confirmVoiceTransaction}
+          disabled={saving}
+        >
+          {saving ? "Saving..." : "✓ Confirm & Save"}
+        </button>
+
+        <button
+          className="cancel-button"
+          onClick={() => {
+            setPendingTransaction(null);
+            setVoiceMessage("Transaction cancelled.");
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  )}
+</div>
+
+</section>
+
 
         <section className="content-grid">
           <div className="panel transaction-panel">
