@@ -1,0 +1,23 @@
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+
+# Go
+backend/awaazsaathi.db
+backend/awaazsaathi.db-shm
+backend/awaazsaathi.db-wal
+backend/.env
+backend/.env.*
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
