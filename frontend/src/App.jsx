@@ -1,122 +1,271 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+
+import { useEffect, useState } from "react";
+import "./App.css";
+
+const API_URL = "http://localhost:8080/api";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [transactions, setTransactions] = useState([]);
+  const [report, setReport] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const [type, setType] = useState("sale");
+  const [amount, setAmount] = useState("");
+  const [description, setDescription] = useState("");
+
+  async function loadDashboard() {
+    try {
+      setLoading(true);
+      setError("");
+
+      const [transactionsResponse, reportResponse] = await Promise.all([
+        fetch(`${API_URL}/transactions`),
+        fetch(`${API_URL}/reports/daily`),
+      ]);
+
+      if (!transactionsResponse.ok || !reportResponse.ok) {
+        throw new Error("Unable to load dashboard data.");
+      }
+
+      const transactionsResult = await transactionsResponse.json();
+      const reportResult = await reportResponse.json();
+
+      setTransactions(transactionsResult.data || []);
+      setReport(reportResult.data || reportResult);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadDashboard();
+  }, []);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (!amount || Number(amount) <= 0 || !Number.isInteger(Number(amount))) {
+      setError("Please enter a valid whole amount in rupees.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError("");
+
+      const response = await fetch(`${API_URL}/transactions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          type,
+          amount: Number(amount),
+          description,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Unable to save transaction.");
+      }
+
+      setAmount("");
+      setDescription("");
+
+      await loadDashboard();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const sales = report?.total_sales || 0;
+  const purchases = report?.total_purchases || 0;
+  const netAmount = report?.net_amount || 0;
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-icon">आ</div>
+          <div>
+            <h1>AwaazSaathi</h1>
+            <p>Your business, your voice.</p>
+          </div>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+
+        <button className="refresh-button" onClick={loadDashboard}>
+          ↻ Refresh
         </button>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
+      <main className="dashboard">
+        <section className="welcome">
+          <div>
+            <p className="eyebrow">YOUR BUSINESS OVERVIEW</p>
+            <h2>Namaste! Welcome back 👋</h2>
+            <p>Here's how your business is doing today.</p>
+          </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+          <div className="date">
+            {new Date().toLocaleDateString("en-IN", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+          </div>
+        </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        {error && <div className="error-message">{error}</div>}
+
+        <section className="summary-grid">
+          <div className="summary-card sales-card">
+            <span className="card-label">Today's Sales</span>
+            <h3>₹{sales.toLocaleString("en-IN")}</h3>
+            <span className="card-icon">↗</span>
+          </div>
+
+          <div className="summary-card purchases-card">
+            <span className="card-label">Today's Purchases</span>
+            <h3>₹{purchases.toLocaleString("en-IN")}</h3>
+            <span className="card-icon">↙</span>
+          </div>
+
+          <div className="summary-card net-card">
+            <span className="card-label">Net Amount</span>
+            <h3>₹{netAmount.toLocaleString("en-IN")}</h3>
+            <span className="card-icon">₹</span>
+          </div>
+        </section>
+
+        <section className="voice-section">
+          <div className="voice-content">
+            <div>
+              <p className="eyebrow">VOICE-POWERED BUSINESS ASSISTANT</p>
+              <h2>Just speak. We'll take care of the records.</h2>
+              <p>
+                Record sales and purchases using your voice in your
+                preferred language.
+              </p>
+            </div>
+
+            <button
+              className="mic-button"
+              type="button"
+              title="Voice recording will be enabled in the next step"
+              disabled
+            >
+              🎙️
+            </button>
+          </div>
+          <span className="coming-soon">VOICE ASSISTANT — COMING NEXT</span>
+        </section>
+
+        <section className="content-grid">
+          <div className="panel transaction-panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Recent Transactions</h2>
+                <p>Your latest business activity</p>
+              </div>
+            </div>
+
+            {loading ? (
+              <p className="empty-state">Loading transactions...</p>
+            ) : transactions.length === 0 ? (
+              <p className="empty-state">No transactions recorded yet.</p>
+            ) : (
+              <div className="transaction-list">
+                {transactions.map((transaction) => (
+                  <div className="transaction-item" key={transaction.id}>
+                    <div className={`transaction-icon ${transaction.type}`}>
+                      {transaction.type === "sale" ? "↗" : "↙"}
+                    </div>
+
+                    <div className="transaction-info">
+                      <strong>
+                        {transaction.type === "sale" ? "Sale" : "Purchase"}
+                      </strong>
+                      <span>
+                        {transaction.description || "No description"}
+                      </span>
+                    </div>
+
+                    <div className={`transaction-amount ${transaction.type}`}>
+                      {transaction.type === "sale" ? "+" : "-"}₹
+                      {Number(transaction.amount).toLocaleString("en-IN")}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="panel form-panel">
+            <h2>Add Transaction</h2>
+            <p>Enter a sale or purchase manually.</p>
+
+            <form onSubmit={handleSubmit}>
+              <label>Transaction Type</label>
+              <div className="type-options">
+                <button
+                  type="button"
+                  className={type === "sale" ? "type-button active" : "type-button"}
+                  onClick={() => setType("sale")}
+                >
+                  ↗ Sale
+                </button>
+
+                <button
+                  type="button"
+                  className={type === "purchase" ? "type-button active" : "type-button"}
+                  onClick={() => setType("purchase")}
+                >
+                  ↙ Purchase
+                </button>
+              </div>
+
+              <label htmlFor="amount">Amount (₹)</label>
+              <input
+                id="amount"
+                type="number"
+                min="1"
+                step="1"
+                placeholder="Enter amount"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+              />
+
+              <label htmlFor="description">Description</label>
+              <input
+                id="description"
+                type="text"
+                placeholder="e.g. Daily shop sales"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+
+              <button className="submit-button" type="submit" disabled={saving}>
+                {saving ? "Saving..." : "Save Transaction"}
+              </button>
+            </form>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <p>Made with ❤️ for India's small businesses | AwaazSaathi</p>
+      </footer>
+    </div>
+  );
 }
 
-export default App
+export default App;
