@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"awaazsaathi/backend/internal/database"
+	"awaazsaathi/backend/internal/handlers"
 
 	"github.com/gin-gonic/gin"
 )
@@ -26,6 +27,15 @@ func main() {
 			"message": "AwaazSaathi backend is running!",
 		})
 	})
+
+	transactionHandler := handlers.NewTransactionHandler(db)
+
+	api := router.Group("/api")
+	{
+		api.POST("/transactions", transactionHandler.CreateTransaction)
+		api.GET("/transactions", transactionHandler.GetTransactions)
+		api.GET("/reports/daily", transactionHandler.GetDailyReport)
+	}
 
 	log.Println("Starting AwaazSaathi backend on :8080")
 
