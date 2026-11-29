@@ -47,6 +47,7 @@ func main() {
 		api.POST("/transactions", transactionHandler.CreateTransaction)
 		api.GET("/transactions", transactionHandler.GetTransactions)
 		api.GET("/reports/daily", transactionHandler.GetDailyReport)
+		api.GET("/reports/overall", transactionHandler.GetOverallReport)
 	}
 
 	log.Println("Starting AwaazSaathi backend on :8080")

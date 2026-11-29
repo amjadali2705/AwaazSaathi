@@ -218,3 +218,52 @@ func (h *TransactionHandler) GetDailyReport(c *gin.Context) {
 		"data":    report,
 	})
 }
+
+type OverallReport struct {
+	TotalSales        int64 `json:"total_sales"`
+	TotalPurchases    int64 `json:"total_purchases"`
+	TotalTransactions int64 `json:"total_transactions"`
+	NetAmount         int64 `json:"net_amount"`
+}
+
+// GetOverallReport retrieves business totals across all recorded transactions.
+func (h *TransactionHandler) GetOverallReport(c *gin.Context) {
+	var report OverallReport
+
+	err := h.DB.QueryRow(`
+		SELECT
+			COALESCE(SUM(CASE
+				WHEN type = 'sale' THEN amount_paise
+				ELSE 0
+			END), 0),
+			COALESCE(SUM(CASE
+				WHEN type = 'purchase' THEN amount_paise
+				ELSE 0
+			END), 0),
+			COUNT(*)
+		FROM transactions
+	`).Scan(
+		&report.TotalSales,
+		&report.TotalPurchases,
+		&report.TotalTransactions,
+	)
+
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"status":  "error",
+			"message": "Failed to generate overall report",
+		})
+		return
+	}
+
+	// Convert paise into whole rupees.
+	report.TotalSales /= 100
+	report.TotalPurchases /= 100
+	report.NetAmount = report.TotalSales - report.TotalPurchases
+
+	c.JSON(http.StatusOK, gin.H{
+		"status":  "success",
+		"message": "Overall business report generated successfully",
+		"data":    report,
+	})
+}
