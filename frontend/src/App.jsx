@@ -1,8 +1,7 @@
-
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API_URL = "http://localhost:8080/api";
+const API_URL = "/api";
 
 function App() {
   const [transactions, setTransactions] = useState([]);
@@ -24,42 +23,38 @@ function App() {
   const [pendingTransaction, setPendingTransaction] = useState(null);
 
   async function loadDashboard() {
-  try {
-    setLoading(true);
-    setError("");
+    try {
+      setLoading(true);
+      setError("");
 
-    const [
-      transactionsResponse,
-      reportResponse,
-      overallResponse,
-    ] = await Promise.all([
-      fetch(`${API_URL}/transactions`),
-      fetch(`${API_URL}/reports/daily`),
-      fetch(`${API_URL}/reports/overall`),
-    ]);
+      const [transactionsResponse, reportResponse, overallResponse] =
+        await Promise.all([
+          fetch(`${API_URL}/transactions`),
+          fetch(`${API_URL}/reports/daily`),
+          fetch(`${API_URL}/reports/overall`),
+        ]);
 
-    if (
-      !transactionsResponse.ok ||
-      !reportResponse.ok ||
-      !overallResponse.ok
-    ) {
-      throw new Error("Unable to load dashboard data.");
+      if (
+        !transactionsResponse.ok ||
+        !reportResponse.ok ||
+        !overallResponse.ok
+      ) {
+        throw new Error("Unable to load dashboard data.");
+      }
+
+      const transactionsResult = await transactionsResponse.json();
+      const reportResult = await reportResponse.json();
+      const overallResult = await overallResponse.json();
+
+      setTransactions(transactionsResult.data || []);
+      setReport(reportResult.data || reportResult);
+      setOverallReport(overallResult.data || overallResult);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-
-    const transactionsResult = await transactionsResponse.json();
-    const reportResult = await reportResponse.json();
-    const overallResult = await overallResponse.json();
-
-    setTransactions(transactionsResult.data || []);
-    setReport(reportResult.data || reportResult);
-    setOverallReport(overallResult.data || overallResult);
-
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setLoading(false);
   }
-}
 
   useEffect(() => {
     loadDashboard();
@@ -116,191 +111,183 @@ function App() {
   const overallTransactions = overallReport?.total_transactions || 0;
 
   const SpeechRecognition =
-  window.SpeechRecognition || window.webkitSpeechRecognition;
-
-const voiceSupported = Boolean(SpeechRecognition);
-
-
-function parseVoiceCommand(text) {
-  const normalized = text
-    .toLowerCase()
-    .replace(/,/g, "")
-    .trim();
-
-  // Extract amount
-  const amountMatch = normalized.match(/\d[\d,]*/);
-
-  if (!amountMatch) {
-    return {
-      error: "Amount not detected. Please say an amount like 2000 rupees.",
-    };
-  }
-
-  const amount = Number(amountMatch[0]);
-
-  if (!Number.isSafeInteger(amount) || amount <= 0) {
-    return { error: "Please provide a valid amount." };
-  }
-
-  // Sale keywords, including common speech recognition mistakes
-  const saleKeywords = [
-    "sale",
-    "sales",
-    "bikri",
-    "बिक्री",
-    "बेचा",
-    "बेची",
-    "कमाई",
-    "सील",
-    "सेल",
-  ];
-
-  // Purchase keywords
-  const purchaseKeywords = [
-    "purchase",
-    "purchases",
-    "kharida",
-    "खरीदा",
-    "खरीद",
-    "खरीदी",
-    "maal",
-    "माल",
-  ];
-
-  const isSale = saleKeywords.some((word) =>
-    normalized.includes(word)
-  );
-
-  const isPurchase = purchaseKeywords.some((word) =>
-    normalized.includes(word)
-  );
-
-  if (isSale === isPurchase) {
-    return {
-      error:
-        "Sale or purchase not identified. Please try again.",
-    };
-  }
-
-  return {
-    type: isSale ? "sale" : "purchase",
-    amount,
-    description: text,
-  };
-}
-
-
-function startListening() {
-  const SpeechRecognition =
     window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  if (!SpeechRecognition) {
-    setVoiceMessage("Speech recognition is not supported.");
-    return;
-  }
+  const voiceSupported = Boolean(SpeechRecognition);
 
-  const recognition = new SpeechRecognition();
+  function parseVoiceCommand(text) {
+    const normalized = text.toLowerCase().replace(/,/g, "").trim();
 
-  recognition.lang = language;
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
+    // Extract amount
+    const amountMatch = normalized.match(/\d[\d,]*/);
 
-  recognition.onstart = () => {
-    setListening(true);
-    setTranscript("");
-    setVoiceMessage(
-      language === "hi-IN"
-        ? "सुन रहा हूँ... अब बोलिए।"
-        : "Listening... Speak now."
+    if (!amountMatch) {
+      return {
+        error: "Amount not detected. Please say an amount like 2000 rupees.",
+      };
+    }
+
+    const amount = Number(amountMatch[0]);
+
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      return { error: "Please provide a valid amount." };
+    }
+
+    // Sale keywords, including common speech recognition mistakes
+    const saleKeywords = [
+      "sale",
+      "sales",
+      "bikri",
+      "बिक्री",
+      "बेचा",
+      "बेची",
+      "कमाई",
+      "सील",
+      "सेल",
+    ];
+
+    // Purchase keywords
+    const purchaseKeywords = [
+      "purchase",
+      "purchases",
+      "kharida",
+      "खरीदा",
+      "खरीद",
+      "खरीदी",
+      "maal",
+      "माल",
+    ];
+
+    const isSale = saleKeywords.some((word) => normalized.includes(word));
+
+    const isPurchase = purchaseKeywords.some((word) =>
+      normalized.includes(word),
     );
-  };
 
-  recognition.onresult = (event) => {
-  const spokenText = event.results[0][0].transcript;
-
-  setTranscript(spokenText);
-
-  const parsed = parseVoiceCommand(spokenText);
-
-  if (parsed.error) {
-    setPendingTransaction(null);
-    setVoiceMessage(parsed.error);
-    return;
-  }
-
-  setPendingTransaction(parsed);
-
-  setVoiceMessage(
-    language === "hi-IN"
-      ? "कृपया अपनी जानकारी की पुष्टि करें।"
-      : "Please confirm your transaction."
-  );
-};
-
-  recognition.onerror = (event) => {
-    setVoiceMessage(`Voice error: ${event.error}`);
-  };
-
-  recognition.onend = () => {
-    setListening(false);
-  };
-
-  recognition.start();
-}
-
-async function confirmVoiceTransaction() {
-  if (!pendingTransaction) return;
-
-  try {
-    setSaving(true);
-    setError("");
-
-    const response = await fetch(`${API_URL}/transactions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(pendingTransaction),
-    });
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.error || "Unable to save transaction.");
+    if (isSale === isPurchase) {
+      return {
+        error: "Sale or purchase not identified. Please try again.",
+      };
     }
 
-    const savedTransaction = pendingTransaction;
-
-    setPendingTransaction(null);
-    setTranscript("");
-
-    await loadDashboard();
-
-    const message =
-      language === "hi-IN"
-        ? `आपकी ${savedTransaction.amount} रुपये की ${
-            savedTransaction.type === "sale" ? "बिक्री" : "खरीद"
-          } दर्ज हो गई है।`
-        : `Your ${savedTransaction.amount} rupee ${
-            savedTransaction.type
-          } has been recorded successfully.`;
-
-    setVoiceMessage(message);
-
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-
-      const speech = new SpeechSynthesisUtterance(message);
-      speech.lang = language;
-      window.speechSynthesis.speak(speech);
-    }
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setSaving(false);
+    return {
+      type: isSale ? "sale" : "purchase",
+      amount,
+      description: text,
+    };
   }
-}
+
+  function startListening() {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setVoiceMessage("Speech recognition is not supported.");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = language;
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      setListening(true);
+      setTranscript("");
+      setVoiceMessage(
+        language === "hi-IN"
+          ? "सुन रहा हूँ... अब बोलिए।"
+          : "Listening... Speak now.",
+      );
+    };
+
+    recognition.onresult = (event) => {
+      const spokenText = event.results[0][0].transcript;
+
+      setTranscript(spokenText);
+
+      const parsed = parseVoiceCommand(spokenText);
+
+      if (parsed.error) {
+        setPendingTransaction(null);
+        setVoiceMessage(parsed.error);
+        return;
+      }
+
+      setPendingTransaction(parsed);
+
+      setVoiceMessage(
+        language === "hi-IN"
+          ? "कृपया अपनी जानकारी की पुष्टि करें।"
+          : "Please confirm your transaction.",
+      );
+    };
+
+    recognition.onerror = (event) => {
+      setVoiceMessage(`Voice error: ${event.error}`);
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+    };
+
+    recognition.start();
+  }
+
+  async function confirmVoiceTransaction() {
+    if (!pendingTransaction) return;
+
+    try {
+      setSaving(true);
+      setError("");
+
+      const response = await fetch(`${API_URL}/transactions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(pendingTransaction),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Unable to save transaction.");
+      }
+
+      const savedTransaction = pendingTransaction;
+
+      setPendingTransaction(null);
+      setTranscript("");
+
+      await loadDashboard();
+
+      const message =
+        language === "hi-IN"
+          ? `आपकी ${savedTransaction.amount} रुपये की ${
+              savedTransaction.type === "sale" ? "बिक्री" : "खरीद"
+            } दर्ज हो गई है।`
+          : `Your ${savedTransaction.amount} rupee ${
+              savedTransaction.type
+            } has been recorded successfully.`;
+
+      setVoiceMessage(message);
+
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+
+        const speech = new SpeechSynthesisUtterance(message);
+        speech.lang = language;
+        window.speechSynthesis.speak(speech);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <div className="app">
@@ -358,126 +345,122 @@ async function confirmVoiceTransaction() {
         </section>
 
         <section className="overall-section">
-  <div className="panel-heading">
-    <div>
-      <p className="eyebrow">YOUR BUSINESS PERFORMANCE</p>
-      <h2>Overall Business Summary</h2>
-      <p>Your totals across all recorded transactions.</p>
-    </div>
-  </div>
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">YOUR BUSINESS PERFORMANCE</p>
+              <h2>Overall Business Summary</h2>
+              <p>Your totals across all recorded transactions.</p>
+            </div>
+          </div>
 
-  <div className="summary-grid">
-    <div className="summary-card sales-card">
-      <span className="card-label">Total Sales</span>
-      <h3>₹{overallSales.toLocaleString("en-IN")}</h3>
-      <span className="card-icon">↗</span>
-    </div>
+          <div className="summary-grid">
+            <div className="summary-card sales-card">
+              <span className="card-label">Total Sales</span>
+              <h3>₹{overallSales.toLocaleString("en-IN")}</h3>
+              <span className="card-icon">↗</span>
+            </div>
 
-    <div className="summary-card purchases-card">
-      <span className="card-label">Total Purchases</span>
-      <h3>₹{overallPurchases.toLocaleString("en-IN")}</h3>
-      <span className="card-icon">↙</span>
-    </div>
+            <div className="summary-card purchases-card">
+              <span className="card-label">Total Purchases</span>
+              <h3>₹{overallPurchases.toLocaleString("en-IN")}</h3>
+              <span className="card-icon">↙</span>
+            </div>
 
-    <div className="summary-card net-card">
-      <span className="card-label">Overall Net Amount</span>
-      <h3>₹{overallNetAmount.toLocaleString("en-IN")}</h3>
-      <span className="card-icon">₹</span>
-    </div>
+            <div className="summary-card net-card">
+              <span className="card-label">Overall Net Amount</span>
+              <h3>₹{overallNetAmount.toLocaleString("en-IN")}</h3>
+              <span className="card-icon">₹</span>
+            </div>
 
-    <div className="summary-card">
-      <span className="card-label">Total Transactions</span>
-      <h3>{overallTransactions.toLocaleString("en-IN")}</h3>
-      <span className="card-icon">#</span>
-    </div>
-  </div>
-</section>
+            <div className="summary-card">
+              <span className="card-label">Total Transactions</span>
+              <h3>{overallTransactions.toLocaleString("en-IN")}</h3>
+              <span className="card-icon">#</span>
+            </div>
+          </div>
+        </section>
 
-        
-<section className="voice-section">
-  <div className="voice-content">
-    <div>
-      <p className="eyebrow">VOICE-POWERED BUSINESS ASSISTANT</p>
-      <h2>Just speak. We'll take care of the records.</h2>
-      <p>
-        अपनी भाषा में बोलिए और अपना हिसाब रखिए।
-      </p>
+        <section className="voice-section">
+          <div className="voice-content">
+            <div>
+              <p className="eyebrow">VOICE-POWERED BUSINESS ASSISTANT</p>
+              <h2>Just speak. We'll take care of the records.</h2>
+              <p>अपनी भाषा में बोलिए और अपना हिसाब रखिए।</p>
 
-      <select
-        className="language-select"
-        value={language}
-        onChange={(e) => setLanguage(e.target.value)}
-      >
-        <option value="hi-IN">हिंदी (Hindi)</option>
-        <option value="en-IN">English</option>
-      </select>
-    </div>
+              <select
+                className="language-select"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+              >
+                <option value="hi-IN">हिंदी (Hindi)</option>
+                <option value="en-IN">English</option>
+              </select>
+            </div>
 
-    <button
-      className={`mic-button ${listening ? "listening" : ""}`}
-      type="button"
-      onClick={startListening}
-      disabled={listening}
-    >
-      {listening ? "🔴" : "🎙️"}
-    </button>
-  </div>
+            <button
+              className={`mic-button ${listening ? "listening" : ""}`}
+              type="button"
+              onClick={startListening}
+              disabled={listening}
+            >
+              {listening ? "🔴" : "🎙️"}
+            </button>
+          </div>
 
-  
-<div className="voice-result">
-  <p>{voiceMessage || "Tap the microphone and start speaking."}</p>
+          <div className="voice-result">
+            <p>{voiceMessage || "Tap the microphone and start speaking."}</p>
 
-  {transcript && (
-    <div className="transcript">
-      <strong>You said:</strong>
-      <p>{transcript}</p>
-    </div>
-  )}
+            {transcript && (
+              <div className="transcript">
+                <strong>You said:</strong>
+                <p>{transcript}</p>
+              </div>
+            )}
 
-  {/* Step 5: Transaction confirmation */}
-  {pendingTransaction && (
-    <div className="confirmation-card">
-      <h3>Confirm Transaction</h3>
+            {/* Step 5: Transaction confirmation */}
+            {pendingTransaction && (
+              <div className="confirmation-card">
+                <h3>Confirm Transaction</h3>
 
-      <p>
-        Type: <strong>
-          {pendingTransaction.type === "sale" ? "Sale" : "Purchase"}
-        </strong>
-      </p>
+                <p>
+                  Type:{" "}
+                  <strong>
+                    {pendingTransaction.type === "sale" ? "Sale" : "Purchase"}
+                  </strong>
+                </p>
 
-      <p>
-        Amount: <strong>
-          ₹{pendingTransaction.amount.toLocaleString("en-IN")}
-        </strong>
-      </p>
+                <p>
+                  Amount:{" "}
+                  <strong>
+                    ₹{pendingTransaction.amount.toLocaleString("en-IN")}
+                  </strong>
+                </p>
 
-      <p>Description: {pendingTransaction.description}</p>
+                <p>Description: {pendingTransaction.description}</p>
 
-      <div className="confirmation-actions">
-        <button
-          className="confirm-button"
-          onClick={confirmVoiceTransaction}
-          disabled={saving}
-        >
-          {saving ? "Saving..." : "✓ Confirm & Save"}
-        </button>
+                <div className="confirmation-actions">
+                  <button
+                    className="confirm-button"
+                    onClick={confirmVoiceTransaction}
+                    disabled={saving}
+                  >
+                    {saving ? "Saving..." : "✓ Confirm & Save"}
+                  </button>
 
-        <button
-          className="cancel-button"
-          onClick={() => {
-            setPendingTransaction(null);
-            setVoiceMessage("Transaction cancelled.");
-          }}
-        >
-          Cancel
-        </button>
-      </div>
-    </div>
-  )}
-</div>
-
-</section>
-
+                  <button
+                    className="cancel-button"
+                    onClick={() => {
+                      setPendingTransaction(null);
+                      setVoiceMessage("Transaction cancelled.");
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
 
         <section className="content-grid">
           <div className="panel transaction-panel">
@@ -504,9 +487,7 @@ async function confirmVoiceTransaction() {
                       <strong>
                         {transaction.type === "sale" ? "Sale" : "Purchase"}
                       </strong>
-                      <span>
-                        {transaction.description || "No description"}
-                      </span>
+                      <span>{transaction.description || "No description"}</span>
                     </div>
 
                     <div className={`transaction-amount ${transaction.type}`}>
@@ -528,7 +509,9 @@ async function confirmVoiceTransaction() {
               <div className="type-options">
                 <button
                   type="button"
-                  className={type === "sale" ? "type-button active" : "type-button"}
+                  className={
+                    type === "sale" ? "type-button active" : "type-button"
+                  }
                   onClick={() => setType("sale")}
                 >
                   ↗ Sale
@@ -536,7 +519,9 @@ async function confirmVoiceTransaction() {
 
                 <button
                   type="button"
-                  className={type === "purchase" ? "type-button active" : "type-button"}
+                  className={
+                    type === "purchase" ? "type-button active" : "type-button"
+                  }
                   onClick={() => setType("purchase")}
                 >
                   ↙ Purchase
