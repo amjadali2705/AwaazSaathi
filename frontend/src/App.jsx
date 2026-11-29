@@ -7,6 +7,7 @@ const API_URL = "http://localhost:8080/api";
 function App() {
   const [transactions, setTransactions] = useState([]);
   const [report, setReport] = useState(null);
+  const [overallReport, setOverallReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -23,30 +24,42 @@ function App() {
   const [pendingTransaction, setPendingTransaction] = useState(null);
 
   async function loadDashboard() {
-    try {
-      setLoading(true);
-      setError("");
+  try {
+    setLoading(true);
+    setError("");
 
-      const [transactionsResponse, reportResponse] = await Promise.all([
-        fetch(`${API_URL}/transactions`),
-        fetch(`${API_URL}/reports/daily`),
-      ]);
+    const [
+      transactionsResponse,
+      reportResponse,
+      overallResponse,
+    ] = await Promise.all([
+      fetch(`${API_URL}/transactions`),
+      fetch(`${API_URL}/reports/daily`),
+      fetch(`${API_URL}/reports/overall`),
+    ]);
 
-      if (!transactionsResponse.ok || !reportResponse.ok) {
-        throw new Error("Unable to load dashboard data.");
-      }
-
-      const transactionsResult = await transactionsResponse.json();
-      const reportResult = await reportResponse.json();
-
-      setTransactions(transactionsResult.data || []);
-      setReport(reportResult.data || reportResult);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
+    if (
+      !transactionsResponse.ok ||
+      !reportResponse.ok ||
+      !overallResponse.ok
+    ) {
+      throw new Error("Unable to load dashboard data.");
     }
+
+    const transactionsResult = await transactionsResponse.json();
+    const reportResult = await reportResponse.json();
+    const overallResult = await overallResponse.json();
+
+    setTransactions(transactionsResult.data || []);
+    setReport(reportResult.data || reportResult);
+    setOverallReport(overallResult.data || overallResult);
+
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setLoading(false);
   }
+}
 
   useEffect(() => {
     loadDashboard();
@@ -96,6 +109,11 @@ function App() {
   const sales = report?.total_sales || 0;
   const purchases = report?.total_purchases || 0;
   const netAmount = report?.net_amount || 0;
+
+  const overallSales = overallReport?.total_sales || 0;
+  const overallPurchases = overallReport?.total_purchases || 0;
+  const overallNetAmount = overallReport?.net_amount || 0;
+  const overallTransactions = overallReport?.total_transactions || 0;
 
   const SpeechRecognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -338,6 +356,42 @@ async function confirmVoiceTransaction() {
             <span className="card-icon">₹</span>
           </div>
         </section>
+
+        <section className="overall-section">
+  <div className="panel-heading">
+    <div>
+      <p className="eyebrow">YOUR BUSINESS PERFORMANCE</p>
+      <h2>Overall Business Summary</h2>
+      <p>Your totals across all recorded transactions.</p>
+    </div>
+  </div>
+
+  <div className="summary-grid">
+    <div className="summary-card sales-card">
+      <span className="card-label">Total Sales</span>
+      <h3>₹{overallSales.toLocaleString("en-IN")}</h3>
+      <span className="card-icon">↗</span>
+    </div>
+
+    <div className="summary-card purchases-card">
+      <span className="card-label">Total Purchases</span>
+      <h3>₹{overallPurchases.toLocaleString("en-IN")}</h3>
+      <span className="card-icon">↙</span>
+    </div>
+
+    <div className="summary-card net-card">
+      <span className="card-label">Overall Net Amount</span>
+      <h3>₹{overallNetAmount.toLocaleString("en-IN")}</h3>
+      <span className="card-icon">₹</span>
+    </div>
+
+    <div className="summary-card">
+      <span className="card-label">Total Transactions</span>
+      <h3>{overallTransactions.toLocaleString("en-IN")}</h3>
+      <span className="card-icon">#</span>
+    </div>
+  </div>
+</section>
 
         
 <section className="voice-section">
